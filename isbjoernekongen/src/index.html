@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Isbjørnekongen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="description" content="Et spil om at overleve istiden: pas på din lavaovn, fæld træer, byg kanoner og slå Isbjørnekongen.">
+<meta name="theme-color" content="#1c4a78">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Isbjørnekongen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png"><link rel="apple-touch-icon" href="ikon-192.png">
+<style>/*FONT*//*CSS*/</style>
+</head>
+<body>
+<canvas id="c" aria-label="Spillet Isbjørnekongen"></canvas>
+<div id="hud">
+  <div id="stats">
+    <div><div id="badge"><small>Level</small><span id="lvl">1</span></div><div id="pips"></div></div>
+    <div style="display:grid;gap:3px">
+      <div class="bar-row" id="r-hp" style="--c:#ff4b3a"><div class="bar" id="b-hp"><i></i><span></span></div></div>
+      <div class="bar-row" id="r-food" style="--c:#c9793f"><div class="bar" id="b-food"><i></i><span></span></div></div>
+      <div class="bar-row" id="r-warm" style="--c:#49b4ea"><div class="bar" id="b-warm"><i></i><span></span></div></div>
+      <div class="bar-row" id="r-oven" style="--c:#8f7fa0"><div class="bar" id="b-oven"><i></i><span></span></div></div>
+      <div class="bar-row" id="r-fuel" style="--c:#ff8a24"><div class="bar" id="b-fuel"><i></i><span></span></div></div>
+    </div>
+  </div>
+  <div id="goods">
+    <div class="top"><button id="sound"></button><button id="pause" aria-label="Pause"></button></div>
+    <div class="res" id="i-money"><span id="n-money">0</span></div>
+    <div class="res" id="i-wood"><span id="n-wood">0</span></div>
+    <div class="res" id="i-raw"><span id="n-raw">0</span></div>
+    <div class="res" id="i-cooked"><span id="n-cooked">0</span></div>
+  </div>
+</div>
+<div id="boss" hidden><b>Isbjørnekongen</b><div><i></i></div></div>
+<div id="goal" role="status"><span></span></div>
+<div id="toast" role="status"></div>
+<div id="banner" role="status"></div>
+<button id="eat" data-act="eat" data-arg=""></button>
+<div id="panel"></div>
+<div id="screen"></div>
+<script>/*JS*/</script>
+</body>
+</html>
