@@ -328,7 +328,7 @@ const STAR='M12 1.6l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.7l-6.4 3.5L7 14.1l-5.3-5 7
 const star=on=>`<svg viewBox="0 0 24 24" class="${on?'on':''}"><path d="${STAR}"/></svg>`,stars=n=>[1,2,3,4,5].map(i=>star(i<=n)).join('');
 
 /* ---------- Spillet ---------- */
-let G=null,cur=LV[0],freeOn=false,lat=0;const LEAD=2.8,WIN=.2,LIM=[.25,.45,.62,.78,.9]; // andel af point, der giver 1-5 stjerner
+let G=null,cur=LV[0],freeOn=false,lat=0;const LEAD=2.8,WIN=.2,LIM=[.25,.5,.7,.85,.95]; // andel af monstre ramt (minus ekstra slag), der giver 1-5 stjerner
 const songT=()=>G.wait?G.pos:ctx.currentTime-G.t0;
 function begin(l,demo){
  audio();cur=l;const spb=60/(l.bpm*S.rate),mode=demo?'demo':S.mode,auto=demo||mode==='follow',wait=S.wait&&!auto,notes=l.notes.map(n=>({...n,t:n.b*spb})),len=l.bars.length*4;
@@ -340,12 +340,13 @@ function begin(l,demo){
  parts=[];pops=[];flash={};layout();show('hud');$('live').innerHTML=[1,2,3,4,5].map(()=>`<span>${star(0)}<svg viewBox="0 0 24 24" class="on" style="clip-path:inset(100% 0 0 0)"><path d="${STAR}"/></svg></span>`).join('');$('live').hidden=auto;hud();lock()}
 let wl;async function lock(){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}
 function hud(){const a=G.sum/G.tot;[...$('live').children].forEach((s,i)=>{const lo=i?LIM[i-1]:0,k=i===4&&S.rate<1?0:Math.max(0,Math.min(1,(a-lo)/(LIM[i]-lo)));s.lastChild.style.clipPath=`inset(${100-k*100}% 0 0 0)`});$('combo').hidden=G.combo<3;$('combo').textContent=G.combo+' i træk'}
-const pts=q=>q<=.045?1:q<=.09?.8:q<=.15?.5:.25; // hvor tæt på slaget, i sekunder
+// Alle slag inden for WIN giver fuldt point. Afstanden (sekunder) bestemmer kun, hvilket ord der vises
+const near=q=>q<=.045?2:q<=.09?1:0;
 function got(ns,q,late){ // ns: noder ramt på samme slag
  for(const n of ns){n.hit=1;flash[n.p]=performance.now();const x=n.p==='K'?L.cx:L.cx+laneX(n.p);burst(x,L.ys-10,PADS[n.p].e||PADS[n.p].c,n.p==='K'?18:13);if(n.p==='K'){shake=calm?0:6;for(const o of[-.35,.35])burst(L.cx+L.rw*o,L.ys,PADS.K.c,6)}}
  if(G.auto)return;
- const k=G.mode==='mic'?1:ns.length;G.hits+=k;const pt=pts(q);G.sum+=k*pt;if(pt===1)G.perf+=k;G.combo+=1;G.best=Math.max(G.best,G.combo);
- const n=ns[0],x=n.p==='K'?L.cx:L.cx+laneX(n.p),w=pt===1?['PERFEKT','WOW','JA','LIGE I'][G.hits%4]:pt===.8?'FINT':late?'LIDT SENT':'LIDT FØR';pop(w,x,L.ys-H*.14,pt===1?'#ffd21f':'#fff8ec');
+ const k=G.mode==='mic'?1:ns.length;G.hits+=k;const pt=near(q);G.sum+=k;if(pt===2)G.perf+=k;G.combo+=1;G.best=Math.max(G.best,G.combo);
+ const n=ns[0],x=n.p==='K'?L.cx:L.cx+laneX(n.p),w=pt===2?['PERFEKT','WOW','JA','LIGE I'][G.hits%4]:pt?'FINT':late?'LIDT SENT':'LIDT FØR';pop(w,x,L.ys-H*.14,pt===2?'#ffd21f':'#fff8ec');
  if([10,25,50,75,100,150].includes(G.combo)){pop(G.combo+' I TRÆK!',L.cx,H*.36,'#fff8ec',1.9);for(let i=0;i<5;i++)burst(L.cx,L.cy,['#ff5a3c','#ffd21f','#ff8a1f'][i%3],14,1.25)}
  hud()}
 function hit(p,src,at,vel=90){
