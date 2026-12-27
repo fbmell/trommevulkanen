@@ -9,20 +9,21 @@ Et spil til tablet, telefon og computer. Man skal overleve istiden, passe på si
 - Tryk på skærmen der, hvor du vil gå hen. På computer virker piletasterne også.
 - Fæld træer, og sælg træet for 100 kr. stykket, eller brug det i ovnen og til at bygge med.
 - Det første spyd koster 100 kr. Køber man et mere, får man en mand med spyd, og prisen stiger 100 kr. hver gang.
-- En isbjørn giver 7 stykker kød. Steg dem i lavaovnen, og spis dem, eller sælg dem for 50 kr. stykket.
-- To nye kanoner (500 kr. stykket) giver et nyt level. Hvert level kræver et isbjørneskind mere.
+- En isbjørn giver 7 stykker kød. Steg dem i lavaovnen, og spis dem, eller sælg dem for 45 kr. stykket.
+- To nye kanoner (1230 kr. stykket) giver et nyt level. Hvert level kræver et isbjørneskind mere.
+- I hvert level kan man købe et nyt spyd, der er dobbelt så stærkt: 40, 80, 160, 320 og 640 skade. Spydmændene får det samme spyd.
 - Man taber, hvis man selv eller ovnen dør.
 
 | Level | Dit liv | Isbjørnens liv | Skade | Angriber hvert |
 |---|---|---|---|---|
-| 1 | 30 | 60 | 10 | 2. sekund |
-| 2 | 60 | 120 | 20 | 2. sekund |
-| 3 | 120 | 240 | 40 | 4. sekund |
-| 4 | 240 | 480 | 80 | 4. sekund |
-| 5 | 480 | 960 | 160 | 8. sekund |
-| 6 (kongen) | 960 | 9100 | 320 | 10. sekund |
+| 1 | 30 | 120 | 10 | 2. sekund |
+| 2 | 60 | 240 | 20 | 2. sekund |
+| 3 | 120 | 480 | 40 | 4. sekund |
+| 4 | 240 | 960 | 80 | 4. sekund |
+| 5 | 480 | 1920 | 160 | 8. sekund |
+| 6 (kongen) | 960 | 12000 | 320 | 5. sekund |
 
-Et spyd giver 40 skade. En kanon har 550 liv og giver 220 skade hvert 3. sekund. En opgraderet kanon har 750 liv og giver 440 skade hvert 4. sekund. Kanoner giver kun en tiendedel skade på kongen.
+En spydmand har 50 liv. En kanon har 230 liv og giver 70 skade hvert 3. sekund. En stor kanon har 310 liv og giver 140 skade hvert 4. sekund. Kanoner giver kun en tiendedel skade på kongen.
 
 ## Ret i spillet
 

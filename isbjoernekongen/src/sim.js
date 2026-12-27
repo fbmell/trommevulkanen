@@ -2,17 +2,17 @@
 const SIM = globalThis.SIM = (() => {
   // Tallene her er designerens egne
   const LVL = [null,
-    { me: 30,  hp: 60,  dmg: 10,  cd: 2, every: 18, max: 2, pack: 1, size: .86, speed: 56 },
-    { me: 60,  hp: 120, dmg: 20,  cd: 2, every: 15, max: 5, pack: 2, size: .96, speed: 58 },
-    { me: 120, hp: 240, dmg: 40,  cd: 4, every: 14, max: 7, pack: 2, size: 1.06, speed: 60 },
-    { me: 240, hp: 480, dmg: 80,  cd: 4, every: 13, max: 8, pack: 3, size: 1.16, speed: 62 },
-    { me: 480, hp: 960, dmg: 160, cd: 8, every: 13, max: 9, pack: 3, size: 1.26, speed: 64 },
-    { me: 960, hp: 960, dmg: 160, cd: 8, every: 20, max: 8, pack: 2, size: 1.26, speed: 64 }];
-  const KING = { hp: 9100, dmg: 320, cd: 10, size: 2.5, speed: 48, cannon: .1 };
+    { me: 30,  hp: 120,  dmg: 10,  cd: 2, every: 9, max: 4, pack: 1, size: .86, speed: 56 },
+    { me: 60,  hp: 240, dmg: 20,  cd: 2, every: 7.5, max: 10, pack: 2, size: .96, speed: 58 },
+    { me: 120, hp: 480, dmg: 40,  cd: 4, every: 7, max: 14, pack: 2, size: 1.06, speed: 60 },
+    { me: 240, hp: 960, dmg: 80,  cd: 4, every: 6.5, max: 16, pack: 3, size: 1.16, speed: 62 },
+    { me: 480, hp: 1920, dmg: 160, cd: 8, every: 6.5, max: 18, pack: 3, size: 1.26, speed: 64 },
+    { me: 960, hp: 1920, dmg: 160, cd: 8, every: 10, max: 16, pack: 2, size: 1.26, speed: 64 }];
+  const KING = { hp: 12000, dmg: 320, cd: 5, size: 2.5, speed: 48, cannon: .1 };
   const C = {
-    SPEAR: 40, SPEAR_PRICE: 100, AXE_PRICE: 10, AXE_MAX: 10, WOOD_PER_TREE: 4, WOOD_PRICE: 100, MEAT_PRICE: 50, MEAT_PER_BEAR: 7,
-    CANNON_PRICE: 500, CANNON: { hp: 550, dmg: 220, cd: 3 }, CANNON2: { hp: 750, dmg: 440, cd: 4 }, CANNON_UP: 6, CANNON_FIX: 2, CANNON_RANGE: 330,
-    PER_LEVEL: 2, WALL_PRICE: 300, WALL_HP: [0, 200, 500, 1200], WALL_UP: [0, 6, 10], WOOD_CAP: 12, MEN_MAX: 12,
+    SPEAR: [0, 40, 80, 160, 320, 640], SPEAR_PRICE: 100, SPEAR_UP: [0, 0, 300, 600, 900, 1200], AXE_PRICE: 10, AXE_MAX: 10, WOOD_PER_TREE: 4, WOOD_PRICE: 100, MEAT_PRICE: 45, MEAT_PER_BEAR: 7,
+    CANNON_PRICE: 1230, CANNON: { hp: 230, dmg: 70, cd: 3 }, CANNON2: { hp: 310, dmg: 140, cd: 4 }, CANNON_UP: 6, CANNON_FIX: 2, CANNON_RANGE: 330,
+    PER_LEVEL: 2, WALL_PRICE: 300, WALL_HP: [0, 200, 500, 1200], WALL_UP: [0, 6, 10], WOOD_CAP: 20, MEN_MAX: 12, MAN_HP: 50, PIERCE: 1, OVEN: [450, 150], BREAK: 9,
     WR: 300, PR: 222, PADS: 12, SEGS: 16, LAND: 1200, BURN: 35, FUEL_MAX: 8, FOOD_TIME: 170, WARM_TIME: 50, GROW: 80
   };
   const SHOP = { x: -118, y: -92, r: 46 }, OVEN = { x: 0, y: 0, r: 46 };
@@ -24,8 +24,9 @@ const SIM = globalThis.SIM = (() => {
   const segOf = (x, y) => ((Math.floor((Math.atan2(y, x) + Math.PI / 2) / TAU * C.SEGS) % C.SEGS) + C.SEGS) % C.SEGS;
   const skinPrice = n => 200 * n;               // skind nr. n
   const spearPrice = S => C.SPEAR_PRICE * (S.spearBuys + 1);
+  const spearDmg = S => C.SPEAR[S.spearLv];                     // mændene får samme slags spyd som dig
   const chopTime = S => 8 / (1 + .35 * S.axes);
-  const ovenMax = l => 450 + 150 * l;
+  const ovenMax = l => C.OVEN[0] + C.OVEN[1] * l;
 
   function makeTrees() {
     const T = []; let tries = 0;
@@ -38,17 +39,19 @@ const SIM = globalThis.SIM = (() => {
   }
   function create() {
     return {
-      v: 1, t: 0, level: 1, built: 0, money: 0, wood: 0, raw: 0, cooked: 3, axes: 0, spear: false, spearBuys: 0, skins: 0,
+      v: 2, t: 0, level: 1, built: 0, money: 0, wood: 0, raw: 0, cooked: 3, axes: 0, spear: false, spearLv: 0, spearBuys: 0, skins: 0,
       hp: 30, food: 100, warm: 100, x: 40, y: 118, face: 1, moving: false, goal: null, acool: 0, thrust: 0, chop: 0, chopping: null, hurt: 0,
       oven: { hp: ovenMax(1), fuel: 5, queue: 0, cookT: 0, ready: 0, hurt: 0 },
       wall: { lv: 0, seg: Array(C.SEGS).fill(0) }, cannons: [], men: [], bears: [], drops: [], shots: [], trees: makeTrees(),
       spawnT: 170, kingT: -1, king: 0, kills: 0, chopped: 0, over: null, ev: [], id: 1, warnT: 0
     };
   }
-  const maxHp = S => LVL[S.level].me, manHp = S => LVL[S.level].me * 3;
+  const maxHp = S => LVL[S.level].me, manHp = () => C.MAN_HP;
   const ev = (S, n, o = {}) => { S.ev.push({ ...o, n2: o.n, n }); };
 
   /* ---------- fysik ---------- */
+  const atShop = () => ({ x: SHOP.x + 4, y: SHOP.y + 62, stop: 9 });                                          // foran døren til butikken
+  const atOven = () => ({ x: 12, y: 80, stop: 10 });                                                        // foran ilden
   const atTree = (S, t) => ({ x: t.x + (S.x < t.x ? -30 : 30), y: t.y + 9, stop: 5, tree: 1 });   // stå foran træet, så man kan se sig selv
   function solids(S) { return [OVEN, SHOP, ...S.cannons.map(c => ({ x: PADS[c.pad].x, y: PADS[c.pad].y, r: 24, c }))]; }
   function moveTo(S, e, tx, ty, speed, dt, sol, skip, trees = true) {
@@ -162,7 +165,7 @@ const SIM = globalThis.SIM = (() => {
     }
     // stik med spyddet
     let foe = null, fd = 1e9; for (const b of S.bears) { const d = dist(b, S) - b.r; if (d < 56 && d < fd) { fd = d; foe = b; } }
-    if (foe && S.spear) { if (!S.moving) S.face = foe.x > S.x ? 1 : -1; if (S.acool <= 0) { S.acool = 1; S.thrust = 1; S.aim = Math.atan2(foe.y - 20 * foe.size - (S.y - 24), foe.x - S.x); hurtBear(S, foe, C.SPEAR, 'spear'); ev(S, 'stab'); } }
+    if (foe && S.spear) { if (!S.moving) S.face = foe.x > S.x ? 1 : -1; if (S.acool <= 0) { S.acool = 1; S.thrust = 1; S.aim = Math.atan2(foe.y - 20 * foe.size - (S.y - 24), foe.x - S.x); const hit = S.bears.filter(b => !b.dead && dist(b, S) - b.r < 56).sort((a, b) => dist(a, S) - a.r - dist(b, S) + b.r).slice(0, C.PIERCE); for (const b of hit) { hurtBear(S, b, spearDmg(S), 'spear'); if (S.over) return; } ev(S, 'stab'); } }
     // fæld træer
     S.chopping = null;
     if (!S.moving && !(foe && S.spear)) {
@@ -208,7 +211,7 @@ const SIM = globalThis.SIM = (() => {
       m.moving = false;
       if (q) {
         if (qd > 44) { const st = moveTo(S, m, q.x + Math.cos(i * 2.4) * q.r * .5, q.y + Math.sin(i * 2.4) * q.r * .5, 128, dt, sol); m.walk = (m.walk || 0) + st * .07; m.moving = true; }
-        else { m.face = q.x > m.x ? 1 : -1; if (m.acool <= 0) { m.acool = 1; m.thrust = 1; m.aim = Math.atan2(q.y - 20 * q.size - (m.y - 24), q.x - m.x); hurtBear(S, q, C.SPEAR, 'man'); } }
+        else { m.face = q.x > m.x ? 1 : -1; if (m.acool <= 0) { m.acool = 1; m.thrust = 1; m.aim = Math.atan2(q.y - 20 * q.size - (m.y - 24), q.x - m.x); hurtBear(S, q, spearDmg(S), 'man'); } }
       } else {
         const a = i / Math.max(5, S.men.length) * TAU + .6, hx = Math.cos(a) * 262, hy = Math.sin(a) * 252;
         if (Math.hypot(hx - m.x, hy - m.y) > 10) { const st = moveTo(S, m, hx, hy, 110, dt, sol); m.walk = (m.walk || 0) + st * .07; m.moving = true; }
@@ -237,7 +240,7 @@ const SIM = globalThis.SIM = (() => {
   /* ---------- det man kan trykke på ---------- */
   function near(S) {
     const c = []; const dO = Math.hypot(S.x, S.y), dS = Math.hypot(S.x - SHOP.x, S.y - SHOP.y);
-    if (dS < 96) c.push([dS - 40, { k: 'shop' }]); if (dO < 104) c.push([dO - 38, { k: 'oven' }]);
+    if (dS < 96) c.push([dS - 55, { k: 'shop' }]); if (dO < 104) c.push([dO - 38, { k: 'oven' }]);
     PADS.forEach((p, i) => { const d = Math.hypot(S.x - p.x, S.y - p.y); if (d < 56) c.push([d - 14, { k: 'pad', i, c: S.cannons.find(c => c.pad === i) }]); });
     if (Math.abs(Math.hypot(S.x, S.y) - C.WR) < 40) c.push([Math.abs(dO - C.WR) + 12, { k: 'wall' }]);
     c.sort((a, b) => a[0] - b[0]); return c.length ? c[0][1] : null;
@@ -254,7 +257,8 @@ const SIM = globalThis.SIM = (() => {
       case 'meat1': return sell('cooked', 1, C.MEAT_PRICE); case 'meatAll': return sell('cooked', 999, C.MEAT_PRICE);
       case 'axe': if (S.axes >= C.AXE_MAX) return false; if (!pay(C.AXE_PRICE)) return false; S.axes++; ev(S, 'buy', { t: 'Økse nr. ' + S.axes }); return true;
       case 'spear': if (S.spear && S.men.length >= C.MEN_MAX) return no('Du har ikke plads til flere mænd'); if (!pay(spearPrice(S))) return false; S.spearBuys++;
-        if (!S.spear) { S.spear = true; S.spawnT = Math.min(S.spawnT, 7); ev(S, 'buy', { t: 'Du har et spyd!' }); } else { S.men.push({ id: S.id++, x: SHOP.x + 20, y: SHOP.y + 62, hp: manHp(S), face: 1, look: S.spearBuys }); ev(S, 'buy', { t: 'En mand med spyd!' }); } return true;
+        if (!S.spear) { S.spear = true; S.spearLv = 1; S.spawnT = Math.min(S.spawnT, 7); ev(S, 'buy', { t: 'Du har et spyd!' }); } else { S.men.push({ id: S.id++, x: SHOP.x + 20, y: SHOP.y + 62, hp: manHp(S), face: 1, look: S.spearBuys }); ev(S, 'buy', { t: 'En mand med spyd!' }); } return true;
+      case 'upSpear': { const n = S.spearLv + 1; if (!S.spear || n > 5 || n > S.level) return false; if (!pay(C.SPEAR_UP[n])) return false; S.spearLv = n; ev(S, 'buy', { t: `Nyt spyd: ${C.SPEAR[n]} skade!` }); return true; }
       case 'skin': { const n = S.skins + 1; if (n > 5 || n > S.level) return false; if (!pay(skinPrice(n))) return false; S.skins++; ev(S, 'buy', { t: 'Varmt isbjørneskind!' }); return true; }
       case 'fuel1': if (S.oven.fuel > C.FUEL_MAX - .5) return false; if (!wood(1)) return false; addFuel(S, 1); return true;
       case 'fuelMax': { const n = Math.min(S.wood, Math.ceil(C.FUEL_MAX - S.oven.fuel - .2)); if (n < 1) return S.wood ? false : no('Du har ikke noget træ'); S.wood -= n; addFuel(S, n); return true; }
@@ -268,10 +272,10 @@ const SIM = globalThis.SIM = (() => {
     }
     return false;
   }
-  function addFuel(S, n) { S.oven.fuel = Math.min(C.FUEL_MAX, S.oven.fuel + n); S.oven.hp = Math.min(ovenMax(S.level), S.oven.hp + 45 * n); ev(S, 'fuel', { n }); }
+  function addFuel(S, n) { S.oven.fuel = Math.min(C.FUEL_MAX, S.oven.fuel + n); S.oven.hp = Math.min(ovenMax(S.level), S.oven.hp + ovenMax(S.level) * .07 * n); ev(S, 'fuel', { n }); }
   function levelUp(S) {
     const q = S.oven.hp / ovenMax(S.level); S.level++; S.built = 0; S.hp = maxHp(S); S.men.forEach(m => m.hp = manHp(S)); S.oven.hp = ovenMax(S.level) * Math.min(1, q + .35); S.warm = 100;
-    S.spawnT = Math.max(S.spawnT, 9); if (S.level === 6) S.kingT = 45; ev(S, 'level', { n: S.level });
+    S.spawnT = Math.max(S.spawnT, C.BREAK); if (S.level === 6) S.kingT = 45; ev(S, 'level', { n: S.level });
   }
   /* ---------- hvad er det næste, man skal? ---------- */
   function hint(S) {
@@ -280,20 +284,24 @@ const SIM = globalThis.SIM = (() => {
     const room = S.wood + 4 <= C.WOOD_CAP;
     if (S.oven.fuel < 1) return S.wood ? { t: 'Læg træ i ovnen, før ilden går ud!', p: OVEN, hot: 1 } : { t: 'Ovnen mangler træ! Fæld et træ', p: nt(), hot: 1 };
     if (S.skins < S.level - 1) { const p = skinPrice(S.skins + 1); return S.money >= p ? { t: 'Køb et isbjørneskind, før du fryser!', p: SHOP, hot: 1 } : { t: `Du fryser! Skaf ${p} kr. til et skind`, p: S.wood ? SHOP : S.raw ? OVEN : nt(), hot: S.warm < 50 }; }
+    const up = S.spear && S.spearLv < Math.min(5, S.level) ? C.SPEAR_UP[S.spearLv + 1] : 0;
     if (S.food < 30) return S.cooked ? { t: 'Du er sulten. Tryk på Spis!', hot: 1 } : S.raw ? { t: 'Steg kødet i lavaovnen, og spis det', p: OVEN, hot: 1 } : S.oven.ready + S.oven.queue ? { t: 'Hent det stegte kød i ovnen', p: OVEN, hot: 1 } : { t: 'Du er sulten! Dræb en isbjørn og få kød', hot: 1 };
     if (!S.spear) return S.money >= 100 ? { t: 'Køb et spyd i butikken', p: SHOP } : S.wood ? { t: 'Gå til butikken, og sælg dit træ', p: SHOP } : { t: 'Tryk på et træ for at fælde det', p: nt() };
     if (S.axes < 1 && S.money >= 10) return { t: 'Køb en økse, så du fælder hurtigere', p: SHOP };
+    if (up && S.money >= up) return { t: 'Køb et bedre spyd i butikken', p: SHOP };
     if (S.king) return { t: 'Slå isbjørnekongen!', p: S.bears.find(b => b.king), hot: 1 };
     if (S.raw) return { t: 'Steg kødet i lavaovnen', p: OVEN };
     if (S.oven.ready) return { t: 'Hent det stegte kød i ovnen', p: OVEN };
     if (S.level === 6) return { t: 'Isbjørnekongen kommer snart. Gør dig klar!' };
     const left = C.PER_LEVEL - S.built, w = S.built ? '1 kanon mere' : left + ' kanoner';
+    const next = S.built === C.PER_LEVEL - 1 ? skinPrice(S.level) + (C.SPEAR_UP[S.level + 1] || 0) : 0;
+    if (next && S.money >= C.CANNON_PRICE && S.money < C.CANNON_PRICE + next) return { t: `Spar op først. ${S.level < 5 ? 'Skind og spyd' : 'Skind'} til level ${S.level + 1} koster ${next} kr.`, soft: 1 };
     if (S.money >= C.CANNON_PRICE) return { t: 'Byg en kanon på en af pladserne', p: freePad() };
     if (!room) return { t: 'Du kan ikke bære mere træ. Sælg eller byg', p: SHOP };
     return { t: `Byg ${w} for at nå level ${S.level + 1}`, soft: 1 };
   }
   function save(S) { const { ev: _, goal, ...r } = S; return JSON.stringify(r, (k, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v); }
-  function load(s) { const S = JSON.parse(s); if (S.v !== 1) return null; S.ev = []; S.goal = null; S.chopping = null; return S; }
-  return { LVL, KING, C, SHOP, OVEN, PADS, TAU, create, step, act, atTree, near, hint, save, load, maxHp, manHp, ovenMax, skinPrice, spearPrice, wallFix, chopTime, spawnBear, spawnKing, segOf, dist };
+  function load(s) { const S = JSON.parse(s); if (S.v !== 2) return null; S.ev = []; S.goal = null; S.chopping = null; return S; }
+  return { LVL, KING, C, SHOP, OVEN, PADS, TAU, create, step, act, atTree, atShop, atOven, near, hint, save, load, maxHp, manHp, ovenMax, skinPrice, spearPrice, wallFix, chopTime, spawnBear, spawnKing, segOf, dist };
 })();
 if (typeof module !== 'undefined') module.exports = SIM;
