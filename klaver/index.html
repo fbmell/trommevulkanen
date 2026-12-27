@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Klaverregnbuen</title>
+<meta name="description" content="Klaverspil til børn. Symboler triller ned ad en regnbuevej, og du trykker på tangenten med samme symbol. Virker med digitalt klaver via USB-MIDI eller på skærmen.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Titan+One&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d2358;--sky:#4fc0f5;--blue:#1c56c9;--deep:#153f9c;--red:#ff4f45;--sun:#ffd23c;--big:'Titan One','Baloo 2',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--blue);color:var(--ink);font:500 17px/1.45 'Baloo 2',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,p{margin:0}h1,h2{font:400 clamp(34px,5.4vw,60px)/1.02 var(--big)}h2{font-size:clamp(28px,4vw,42px)}
+button{font:700 18px/1.15 'Baloo 2',system-ui,sans-serif;color:#fff;background:var(--blue);border:0;border-radius:16px;min-height:48px;padding:10px 18px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}button:focus-visible,input:focus-visible,a:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+button.go{background:var(--red);font:400 26px/1 var(--big);min-height:68px;padding:14px 34px;border-radius:22px;box-shadow:0 6px 0 #c22a25}
+button[aria-pressed=true],button[aria-checked=true]{background:var(--sun);color:var(--ink)}
+[hidden]{display:none!important}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.row.sp{justify-content:space-between}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Klaver og regnbuevej"></canvas>
+
+<style>
+#home{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain}
+#top{min-height:46vh;padding:clamp(18px,3.4vh,40px) max(4vw,16px) 24px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;align-items:flex-start}
+#top .lead{font-weight:700;font-size:19px;max-width:20em;margin-top:8px}#toprow{position:absolute;right:max(4vw,16px);top:18px;display:flex;gap:8px}#toprow button{background:var(--ink)}
+#panel{background:var(--blue);color:#fff;padding:18px max(4vw,16px) 44px;min-height:54vh}
+#modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 4px}#modes button:not([aria-checked=true]){background:var(--deep)}#modes small{display:block;font-weight:500;font-size:14px}
+#status{min-height:26px;font-size:16px;margin-bottom:12px}.lbl{font-weight:800;font-size:19px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin:8px 0 22px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:128px;padding:12px 14px;background:#fff;color:var(--ink);text-align:left;font:400 18px/1.1 var(--big);border-radius:20px}
+.tile.next{background:var(--sun)}.tile .m{display:flex;height:36px;width:100%}.tile .m svg{flex:0 1 36px;height:36px;margin-right:-5px}
+.st{display:flex;gap:2px}.st svg{width:20px;height:20px;fill:#d3d8ea}.st svg.on{fill:#ffb400}.next .st svg{fill:#eab726}.next .st svg.on{fill:var(--red)}
+@media(max-width:640px){.tiles{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.tile{font-size:15px;padding:10px;min-height:116px}.tile .m svg{flex-basis:28px;height:28px}.st svg{width:15px;height:15px}#top h1{margin-top:52px}}
+</style>
+<main id="home">
+  <div id="top"><div><h1>Klaverregnbuen</h1><p class="lead">Tryk på tangenten, når symbolet lander på den.</p></div>
+    <button class="go" id="play">Spil</button><div id="toprow"><button id="full">Fuld skærm</button><button id="grown">For voksne</button></div></div>
+  <div id="panel"><div class="lbl" id="ml">Jeg spiller på</div><div id="modes" role="radiogroup" aria-labelledby="ml"></div><p id="status" role="status"></p>
+    <div class="lbl">Find tonen</div><div class="tiles" id="t0"></div><div class="lbl">Små melodier</div><div class="tiles" id="t1"></div><div class="lbl">Større melodier</div><div class="tiles" id="t2"></div><div class="lbl">To hænder</div><div class="tiles" id="t3"></div></div>
+</main>
+
+<style>
+.dlg{position:fixed;inset:0;display:grid;place-items:center;padding:14px;background:rgba(18,30,92,.6);overflow-y:auto;z-index:5}
+.card{background:#fff;border-radius:30px;padding:clamp(18px,3vw,32px);width:min(860px,100%);display:grid;gap:16px}
+#syms{display:flex;flex-wrap:wrap;gap:8px}#syms div{width:clamp(56px,9vw,84px);text-align:center;font-weight:700;border-radius:14px;padding:6px;background:#eef3ff}#syms div.k{background:#1b1830;color:#fff}#syms svg{width:100%;display:block}
+#tip{font-size:20px}#inmsg{color:#c22a25;font-weight:700}@media(max-width:640px){button.go{min-height:60px;font-size:23px;padding:12px 24px}}
+</style>
+<section class="dlg" id="intro" role="dialog" aria-labelledby="iname" hidden><div class="card">
+  <div class="row sp"><h2 id="iname"></h2><button id="iback">Tilbage</button></div><p id="tip"></p><div id="syms"></div>
+  <div class="row" id="rates" role="radiogroup" aria-label="Fart"></div><div class="row" id="hands" role="radiogroup" aria-label="Hænder"></div>
+  <div class="row"><button id="wait" aria-pressed="false">Vent på mig</button><button id="hint" aria-pressed="true">Lys i tangenten</button><button id="show">Vis mig først</button><button id="read" hidden>Læs op</button></div>
+  <p id="inmsg" hidden></p><button class="go" id="start">Spil</button></div></section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3}#hud button{pointer-events:auto;position:absolute;left:14px;top:14px;background:var(--ink);width:64px;height:60px;padding:0;display:grid;place-items:center}
+#hud .st{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);border-radius:20px;padding:8px 14px;gap:6px}#hud .st span{position:relative;width:38px;height:38px}#hud .st svg{position:absolute;inset:0;width:100%;height:100%;fill:#475099}#hud .st svg.on{fill:var(--sun)}
+#combo{position:absolute;right:14px;top:14px;background:var(--ink);color:#fff;border-radius:20px;padding:8px 18px;font:400 24px/44px var(--big)}
+@media(max-width:640px){#hud .st{gap:3px;padding:8px 10px}#hud .st span{width:26px;height:26px}#combo{top:84px;font-size:18px}}
+</style>
+<div id="hud" hidden><button id="pause" aria-label="Pause"><svg width="26" height="28" viewBox="0 0 26 28" fill="#fff"><rect width="9" height="28" rx="3"/><rect x="17" width="9" height="28" rx="3"/></svg></button><div class="st" id="live"></div><div id="combo" hidden></div></div>
+<section class="dlg" id="paused" role="dialog" aria-label="Pause" hidden><div class="card" style="width:min(440px,100%)"><h2>Pause</h2><button class="go" id="pgo">Fortsæt</button><button id="pre">Forfra</button><button id="phome">Hjem</button></div></section>
+<style>#end .card{width:min(620px,100%);justify-items:center;text-align:center}#estars{gap:8px}#estars svg{width:clamp(46px,10vw,92px);height:auto}#estars button{background:none;padding:0;min-height:0}</style>
+<section class="dlg" id="end" role="dialog" aria-labelledby="eh" hidden><div class="card"><h2 id="eh"></h2><div class="st" id="estars"></div><p id="etxt" style="font-size:20px"></p><div class="row" style="justify-content:center"><button class="go" id="enext">Næste</button><button id="again">Igen</button><button id="ehome">Hjem</button></div></div></section>
+<div id="free" hidden style="position:fixed;left:14px;right:14px;top:14px;z-index:4;pointer-events:none"><div class="row sp"><h2>Fri leg</h2><button id="fhome" style="pointer-events:auto;background:var(--ink)">Hjem</button></div></div>
+
+<section class="dlg" id="lay" role="dialog" aria-labelledby="lh" hidden><div class="card" style="width:min(560px,100%);justify-items:center;text-align:center"><h2 id="lh">Læg strimlen på klaveret</h2><div id="lsym" style="width:150px"></div><p id="ltxt" style="font-size:19px"></p><div class="row" style="justify-content:center"><button class="go" id="lok" hidden>Videre</button><button id="lskip">Spring over</button></div></div></section>
+
+<style>#adult .card{gap:12px}#adult h3{margin:8px 0 0;font:400 22px/1.1 var(--big)}#adult label{font-weight:700}#adult input[type=range]{width:100%;height:44px;accent-color:var(--red)}</style>
+<section class="dlg" id="adult" role="dialog" aria-labelledby="ah" hidden><div class="card">
+  <div class="row sp"><h2 id="ah">For voksne</h2><button id="aclose">Luk</button></div>
+  <h3>Kabel</h3><p>Forbind klaverets USB-stik (type B, ofte mærket USB to Host) med en Android-tablet eller computer, og åbn siden i Chrome. Så hører spillet præcis, hvilken tangent der bliver trykket ned.</p>
+  <div class="row"><button id="ktest">Forbind klaveret</button><button id="relay">Læg strimlen på</button></div><p id="kmsg" role="status"></p>
+  <div class="row"><button id="snd" aria-pressed="false">Tabletten laver klaverlyden</button></div><p>Slå den til, hvis keyboardet ikke selv har lyd.</p>
+  <h3>Forsinket lyd</h3><label for="lag">Lyden er forsinket <span id="lagv"></span></label><input type="range" id="lag" min="0" max="400" step="10"><p>Brug den kun, hvis tabletten spiller gennem en Bluetooth-højttaler.</p>
+  <h3>Stjerner</h3><p>Stjernerne følger, hvor mange toner barnet rammer. Lidt for tidligt eller for sent koster ikke noget. Forkerte tangenter koster lidt. Med "Vent på mig" kan en melodi give tre stjerner, og i sneglefart fire.</p>
+  <div class="row"><button id="reset">Slet alle stjerner</button></div><p><a href="voksen/">Til voksenudgaven, Nordlysklaveret</a></p></div></section>
+
+<script src="symboler.js"></script>
+<script src="faelles.js"></script>
+<script>
+{
+/* ---------- Pensum. C4 er citronen (c'). R og L er højre og venstre hånd, ch er akkorder pr. takt ---------- */
+const range=(...a)=>a,W5=[60,62,64,65,67],W8=[60,62,64,65,67,69,71,72],LOW=[48,50,52,53,55,57,59],ALLE=Object.keys(SYM).map(Number);
+const FIND=[
+{n:'De tre første',tip:'Citron, dinosaur og elefant. Find den rigtige tangent. Du har god tid.',set:[60,62,64],k:14},
+{n:'Fem fingre',tip:'Tommelfingeren bor på citronen og lillefingeren på guleroden. Hver finger har sin egen tangent.',set:W5,k:18},
+{n:'Hele vejen op',tip:'Fra citronen til cyklen. Det er en hel oktav!',set:W8,k:20},
+{n:'Fisk og bil',tip:'Nu kommer de sorte tangenter med. Fisken og bilen bor deroppe.',set:[65,66,67,69,70,71],k:20},
+{n:'Venstre side',tip:'Brug venstre hånd. Cirkus, delfin, egern, faldskærm, globus, and og hund.',set:LOW,k:20},
+{n:'Bogstaver',tip:'Nu er symbolerne væk. Find tonen ud fra bogstavet.',set:W8,k:20,txt:1},
+{n:'Brug ørerne',tip:'Lyt til tonen, og find den. Det er en af de tre tangenter, der lyser.',set:[60,64,67],k:14,ear:1},
+{n:'Hele strimlen',tip:'Alle symbolerne på én gang. Hvor hurtigt kan du finde dem?',set:ALLE,k:28}];
+const TW='C4 C4 G4 G4 | A4 A4 G4/2 | F4 F4 E4 E4 | D4 D4 C4/2 | G4 G4 F4 F4 | E4 E4 D4/2 | G4 G4 F4 F4 | E4 E4 D4/2 | C4 C4 G4 G4 | A4 A4 G4/2 | F4 F4 E4 E4 | D4 D4 C4/2',TWc='C F,C F,C G,C C,F C,G C,F C,G C F,C F,C G,C';
+const MA='E4 D4 C4 D4 | E4 E4 E4/2 | D4 D4 D4/2 | E4 G4 G4/2 | E4 D4 C4 D4 | E4 E4 E4 E4 | D4 D4 E4 D4 | C4/4',OD='E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4/1.5 D4/.5 D4/2 | E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4/1.5 C4/.5 C4/2';
+const JB='E4 E4 E4/2 | E4 E4 E4/2 | E4 G4 C4/1.5 D4/.5 | E4/4 | F4 F4 F4/1.5 F4/.5 | F4 E4 E4 E4/.5 E4/.5 | E4 D4 D4 E4 | D4/2 G4/2 | E4 E4 E4/2 | E4 E4 E4/2 | E4 G4 C4/1.5 D4/.5 | E4/4 | F4 F4 F4/1.5 F4/.5 | F4 E4 E4 E4/.5 E4/.5 | G4 G4 F4 D4 | C4/4',JBc='C C C C F C D7 G C C C C F C G C';
+const MJ=g=>`C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4/2 | E4 F4 G4/2 | G4/.5 A4/.5 G4/.5 F4/.5 E4 C4 | G4/.5 A4/.5 G4/.5 F4/.5 E4 C4 | C4 ${g} C4/2 | C4 ${g} C4/2`;
+const SN='G4/1.5 A4/.5 G4 | E4/3 | G4/1.5 A4/.5 G4 | E4/3 | D5/2 D5 | B4/3 | C5/2 C5 | G4/3 | A4/2 A4 | C5/1.5 B4/.5 A4 | G4/1.5 A4/.5 G4 | E4/3 | A4/2 A4 | C5/1.5 B4/.5 A4 | G4/1.5 A4/.5 G4 | E4/3 | D5/2 D5 | F5/1.5 D5/.5 B4 | C5/3 | E5/3 | C5 G4 E4 | G4/1.5 F4/.5 D4 | C4/3 | -/3',SNc='C C C C G G C C F F C C F F C C G G C C C G C C';
+const FS='-/2 C4/.75 C4/.25 | D4 C4 F4 | E4/2 C4/.75 C4/.25 | D4 C4 G4 | F4/2 C4/.75 C4/.25 | C5 A4 F4 | E4 D4 Bb4/.75 Bb4/.25 | A4 F4 G4 | F4/3',FSc='F F C C F F Bb C F';
+const T4='Læg tommelfingeren på citronen, og lad hver finger have sin egen tangent.';
+const SMAA=[
+{n:'Varme boller',bpm:76,tip:'Kun tre toner: elefant, dinosaur, citron. '+T4,R:'E4 D4 C4/2 | E4 D4 C4/2 | C4/.5 C4/.5 C4/.5 C4/.5 D4/.5 D4/.5 D4/.5 D4/.5 | E4 D4 C4/2',ch:'C C C,G C',x:2},
+{n:'Trin for trin',bpm:80,tip:'Op ad trappen og ned igen. '+T4,R:'C4 D4 E4 F4 | G4/4 | G4 F4 E4 D4 | C4/4 | C4 C4 D4 D4 | E4 E4 F4 F4 | G4 F4 E4 D4 | C4/4',ch:'C C G C C F G C'},
+{n:'Marie og lammet',bpm:84,tip:'Begynd på elefanten med din langefinger.',R:MA,ch:'C C G C C C G C',x:2},
+{n:'Hoppetonen',bpm:80,tip:'Nu hopper du over en tangent. Citron, elefant, gulerod.',R:'C4 E4 G4 E4 | C4 E4 G4/2 | D4 F4 G4 F4 | D4 F4 G4/2 | C4 E4 G4 E4 | F4 D4 E4 C4 | D4 F4 E4 D4 | C4/4',ch:'C C G G C F,C G C'},
+{n:'Til glæden',bpm:88,tip:'Beethovens berømte melodi. Begynd på elefanten.',R:OD,ch:'C G C G C G C G,C',x:2},
+{n:'When the Saints',bpm:104,tip:'Citron, elefant, flyver, gulerod. Den kommer igen og igen.',R:'-/1 C4 E4 F4 | G4/4 | -/1 C4 E4 F4 | G4/4 | -/1 C4 E4 F4 | G4/2 E4/2 | C4/2 E4/2 | D4/4 | -/1 E4 E4 D4 | C4/3 C4 | E4/2 G4/2 | G4 F4/3 | -/2 E4 F4 | G4/2 E4/2 | C4/2 D4/2 | C4/4',ch:'C C C C C C C G C C C F F C G C'},
+{n:'Bjældeklang',bpm:104,tip:'Tre elefanter, tre elefanter til, og så kører kanen.',R:JB,ch:JBc}];
+const STORE=[
+{n:'Blinke stjerne',bpm:88,tip:'Fra citron til gulerod er et stort hop. Ret lillefingeren ud.',R:TW,ch:TWc},
+{n:'London Bridge',bpm:96,tip:'Begynd på guleroden, og smut op til aben.',R:'G4/1.5 A4/.5 G4 F4 | E4 F4 G4/2 | D4 E4 F4/2 | E4 F4 G4/2 | G4/1.5 A4/.5 G4 F4 | E4 F4 G4/2 | D4/2 G4/2 | E4 C4/3',ch:'C C G C C C G C',x:2},
+{n:'Mester Jakob',bpm:96,tip:'Til sidst skal du helt ned til globussen.',R:MJ('G3'),ch:'C C C C C C G,C G,C',x:2},
+{n:'Fisken svømmer',bpm:88,tip:'Fisken er en sort tangent. Den ligger lige under guleroden.',R:'G4 F#4 G4 A4 | B4/2 G4/2 | A4 G4 F#4 E4 | D4/4 | G4 F#4 G4 A4 | B4/2 D5/2 | C5 A4 F#4 A4 | G4/4',ch:'G G D D G G D G',x:2},
+{n:'Ro din båd',bpm:56,m:2,u:1/3,tip:'Den gynger som en båd. Cyklen kommer tre gange hurtigt efter hinanden.',R:'C4/3 C4/3 | C4/2 D4 E4/3 | E4/2 D4 E4/2 F4 | G4/6 | C5 C5 C5 G4 G4 G4 | E4 E4 E4 C4 C4 C4 | G4/2 F4 E4/2 D4 | C4/6',ch:'C C C C C C G C',x:2},
+{n:'Edderkoppen',bpm:60,m:2,u:1/3,tip:'Den lille edderkop begynder nede på globussen og kravler op.',R:'-/5 G3 | C4/2 C4 C4/2 D4 | E4/3 E4/2 E4 | D4/2 C4 D4/2 E4 | C4/6 | E4/3 E4/2 F4 | G4/5 G4 | F4/2 E4 F4/2 G4 | E4/6 | C4/3 C4/2 D4 | E4/5 E4 | D4/2 C4 D4/2 E4 | C4/5 G3 | C4/2 C4 C4/2 D4 | E4/3 E4/2 E4 | D4/2 C4 D4/2 E4 | C4/6',ch:'C C C G C C C G C C C G C C C G C'},
+{n:'Ræven og gåsen',bpm:112,tip:'Hele vejen op ad trappen, og så et hop op til cyklen.',R:'C4 D4 E4 F4 | G4 G4 G4 G4 | A4 F4 C5 A4 | G4/4 | A4 F4 C5 A4 | G4/4 | G4 F4 F4 F4 | F4 E4 E4 E4 | E4 D4 E4 D4 | C4 E4 G4/2 | G4 F4 F4 F4 | F4 E4 E4 E4 | E4 D4 E4 D4 | C4/4',ch:'C C F C F C G C G C G C G C'},
+{n:'Fødselsdag',bpm:92,m:3,tip:'Kan bruges flere gange om året! Husk bilen, den sorte tangent.',R:FS,ch:FSc,x:2},
+{n:'Glade jul',bpm:84,m:3,tip:'Rolig og blød. Tonerne går helt op til frøen.',R:SN,ch:SNc}];
+const TO=[
+{n:'Skiftevis',bpm:80,tip:'Først højre hånd, så svarer venstre. Venstre lillefinger bor på cirkus.',R:'C4 D4 E4/2 | -/4 | D4 E4 F4/2 | -/4 | E4 F4 G4/2 | -/4 | G4 F4 E4 D4 | C4/4',L:'-/4 | C3 D3 E3/2 | -/4 | D3 E3 F3/2 | -/4 | E3 F3 G3/2 | -/4 | C3/4'},
+{n:'Marie med bas',bpm:76,tip:'Venstre hånd har kun cirkus og globus. Hold tonen, til den næste kommer.',R:MA,L:'C3/4 | C3/4 | G3/4 | C3/4 | C3/4 | C3/4 | G3/4 | C3/4'},
+{n:'Til glæden med bas',bpm:80,tip:'Venstre hånd skifter mellem cirkus og globus.',R:OD,L:'C3/4 | G3/4 | C3/4 | G3/4 | C3/4 | G3/4 | C3/4 | G3/2 C3/2'},
+{n:'Mester Jakob med bas',bpm:84,tip:'Cirkus, globus, cirkus, globus. Venstre hånd går bare hele vejen.',R:MJ('G4'),L:Array(7).fill('C3/2 G3/2').join(' | ')+' | C3/4',x:1},
+{n:'Stjernen med bas',bpm:76,tip:'Nu er faldskærmen også med i venstre hånd.',R:TW,L:'C3/4 | F3/2 C3/2 | F3/2 C3/2 | G3/2 C3/2 | C3/2 F3/2 | C3/2 G3/2 | C3/2 F3/2 | C3/2 G3/2 | C3/4 | F3/2 C3/2 | F3/2 C3/2 | G3/2 C3/2'},
+{n:'Tre på én gang',bpm:72,tip:'Rigtige akkorder! Tryk tre tangenter ned på samme tid.',R:'C4+E4+G4/2 C4+E4+G4/2 | C4+F4+A4/2 C4+F4+A4/2 | C4+E4+G4/2 C4+E4+G4/2 | B3+D4+G4/2 B3+D4+G4/2 | C4+E4+G4/2 C4+E4+G4/2 | C4+F4+A4/2 C4+F4+A4/2 | B3+D4+G4/2 B3+D4+G4/2 | C4+E4+G4/4',L:'C3/4 | F3/4 | C3/4 | G3/4 | C3/4 | F3/4 | G3/4 | C3/4',b:1},
+{n:'Bjældeklang med bas',bpm:92,tip:'Julens store nummer med begge hænder.',R:JB,L:'C3/2 G3/2 | C3/2 G3/2 | C3/2 G3/2 | C3/2 G3/2 | F3/4 | C3/4 | D3/4 | G3/4 | C3/2 G3/2 | C3/2 G3/2 | C3/2 G3/2 | C3/2 G3/2 | F3/4 | C3/4 | G3/4 | C3/4'},
+{n:'Fødselsdag med bas',bpm:84,m:3,tip:'Venstre hånd slår kun på ettaren i hver takt.',R:FS,L:'-/3 | F3/3 | C3/3 | C3/3 | F3/3 | F3/3 | Bb3/3 | C3/3 | F3/3'},
+{n:'Glade jul med bas',bpm:76,m:3,tip:'Lange, rolige toner i venstre hånd.',R:SN,L:SNc.split(' ').map(c=>c+'3/3').join(' | ')},
+{n:'Regnbueboogie',bpm:120,tip:'Lær venstre hånd først, for den kører i ring: cirkus, egern, globus, and, blomst og tilbage.',L:Array(4).fill('C3 E3 G3 A3 | Bb3 A3 G3 E3').join(' | ')+' | C3/4',R:'-/4 | -/4 | G4 A4 C5/2 | -/4 | G4 A4 C5 A4 | G4/4 | E5 D5 C5 A4 | G4/4 | C5/4',b:1}];
+const SEC=[FIND,SMAA,STORE,TO];SEC.forEach((a,i)=>a.forEach((l,j)=>l.id='fsmt'[i]+(j+1)));const LIST=SEC.flat();
+LIST.forEach(l=>{l.m??=4;if(l.set){l.used=l.set;l.bpm=66;return}const g=(s,h)=>{if(!s)return{a:[],len:0};const t=trk(s,l.u||1);return{a:t.flatMap(n=>n.m.map(m=>({m,b:n.b,d:n.d,h}))),len:t.len}},R=g(l.R,'R'),B=g(l.L,'L');l.len=Math.max(R.len,B.len);l.notes=[];for(let i=0;i<(l.x||1);i++)l.notes.push(...[...R.a,...B.a].map(n=>({...n,b:n.b+i*l.len})));l.notes.sort((a,b)=>a.b-b.b||a.m-b.m);l.tot=l.len*(l.x||1);l.used=[...new Set(l.notes.map(n=>n.m))].sort((a,b)=>a-b)});
+
+const S=load('klaverregnbuen',{mode:'',rate:1,wait:false,hint:true,stars:{},lag:0,snd:false,off:{}}),save=()=>store('klaverregnbuen',S);
+S.mode||=cable?'midi':'touch';if(S.mode==='midi'&&!cable)S.mode='touch';let hand='B';
+
+/* ---------- Symbolbrikker ---------- */
+const TOK={},HC={R:'#ff4f45',L:'#8a3ffc'},IMG={};
+for(const m of ALLE){const i=new Image(200,200);i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100">${SYM[m][2]}</svg>`);i.onload=()=>{IMG[m]=i;for(const h of'RL'){const c=document.createElement('canvas');c.width=c.height=220;const g=c.getContext('2d');disc(g,m,HC[h]);g.drawImage(i,38,38,144,144);TOK[m+h]=c}}}
+function disc(g,m,col){g.fillStyle='rgba(10,20,70,.28)';g.beginPath();g.arc(110,116,102,0,TAU);g.fill();g.fillStyle=col;g.beginPath();g.arc(110,108,104,0,TAU);g.fill();g.fillStyle=isB(m)?'#1b1830':'#fffdf7';g.beginPath();g.arc(110,108,91,0,TAU);g.fill()}
+const txtTok={};function letter(m,h,s){const k=m+h+s;if(txtTok[k])return txtTok[k];const c=document.createElement('canvas');c.width=c.height=220;const g=c.getContext('2d');disc(g,m,HC[h]);g.fillStyle=isB(m)?'#fff':'#1d2358';g.font="96px 'Titan One','Baloo 2',sans-serif";g.textAlign='center';g.fillText(s,110,142);return txtTok[k]=c}
+
+/* ---------- Scenen ---------- */
+const cv=$('cv'),g=cv.getContext('2d');let W,H,D,bg,L={},kb,parts=[],pops=[],held=new Map(),glow={},big=null;
+const KZ=2.3,sc=q=>1/(1+KZ*Math.max(q,-.3)),BOW=['#ff4f45','#ff9a2e','#ffd93b','#4cc65a','#2f8df0','#8a4be0'];
+function layout(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,Math.sqrt(2.6e6/(W*H)),2);cv.width=W*D;cv.height=H*D;L={play:!!G,cx:W/2};
+ if(G||freeOn){let lo=freeOn?45:Math.min(...G.used),hi=freeOn?81:Math.max(...G.used);lo=whiteDown(lo);hi=whiteUp(hi);while(wi(hi)-wi(lo)+1<8){hi=whiteUp(hi+1);if(wi(hi)-wi(lo)+1<8&&lo>45)lo=whiteDown(lo-1)}
+  kb=new Tangenter(lo,hi);const ys=freeOn?H*.64:H*.68,kh=H-ys-H*.02,w=Math.min(W*.975,kb.n*kh*.62);kb.place((W-w)/2,ys,w,kh);Object.assign(L,{ys,yv:-H*.12,rw:w,k0:sc(1)})}else kb=null;
+ bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const b=bg.getContext('2d');b.scale(D,D);paint(b)}
+const cloud=(b,x,y,u,c='#fff')=>{b.fillStyle=c;b.beginPath();b.ellipse(x,y,u*2.2,u*.62,0,0,TAU);b.ellipse(x-u*.9,y-u*.5,u*.85,u*.75,0,0,TAU);b.ellipse(x+u*.2,y-u*.85,u*1.05,u*.95,0,0,TAU);b.ellipse(x+u*1.2,y-u*.4,u*.75,u*.62,0,0,TAU);b.fill()};
+const arc=()=>({x:W>700?W*.72:W*.62,y:H*.52,r:Math.min(W*.3,H*.42)});
+function paint(b){const hy=H*(L.play||freeOn?.5:.4);let s=b.createLinearGradient(0,0,0,hy*1.15);s.addColorStop(0,'#35aef0');s.addColorStop(1,'#d9f4ff');b.fillStyle=s;b.fillRect(0,0,W,H);
+ const sx=L.play||freeOn?W*.08:W>700?W*.47:W*.9,sy=L.play||freeOn?H*.1:W>700?H*.13:H*.24;b.fillStyle='#ffe45c';b.beginPath();b.arc(sx,sy,Math.min(W,H)*.075,0,TAU);b.fill();b.fillStyle='rgba(255,236,140,.35)';b.beginPath();b.arc(sx,sy,Math.min(W,H)*.115,0,TAU);b.fill();
+ cloud(b,W*(L.play||freeOn?.24:.36),H*(L.play||freeOn?.17:.3),H*.03,'rgba(255,255,255,.8)');cloud(b,W*.9,H*.13,H*.035,'rgba(255,255,255,.85)');cloud(b,W*.45,H*.09,H*.022,'rgba(255,255,255,.65)');
+ const a=L.play||freeOn?{x:W/2,y:H*.56,r:Math.min(W*.46,H*.72)}:arc(),t=a.r*.075;BOW.forEach((c,i)=>{b.strokeStyle=c;b.lineWidth=t+1;b.beginPath();b.arc(a.x,a.y,a.r-i*t,Math.PI,TAU);b.stroke()});
+ const hill=(c,y,am,k,ph=0)=>{b.fillStyle=c;b.beginPath();b.moveTo(0,H);for(let x=0;x<=W+20;x+=20)b.lineTo(x,y+Math.sin(x*k+ph)*am);b.lineTo(W+20,H);b.fill()};hill('#8fdc7b',hy+H*.03,H*.035,3.4/W,1);hill('#5fc65f',hy+H*.1,H*.03,5.2/W,3);hill('#3aa84f',hy+H*.2,H*.022,7/W,.5);
+ for(const[x,y,k]of[[.06,.12,1],[.13,.15,.7],[.94,.12,.9],[.87,.16,.65]]){const X=W*x,Y=hy+H*y,u=H*.05*k;b.fillStyle='#8a5a33';b.fillRect(X-u*.12,Y,u*.24,u*.9);b.fillStyle='#2f9147';b.beginPath();b.arc(X,Y-u*.2,u*.7,0,TAU);b.arc(X-u*.5,Y+u*.1,u*.45,0,TAU);b.arc(X+u*.5,Y+u*.1,u*.45,0,TAU);b.fill()}
+ if(!L.play&&!freeOn){cloud(b,a.x-a.r+t*2.5,a.y+H*.005,H*.045);cloud(b,a.x+a.r-t*2.5,a.y+H*.005,H*.045)}
+ if(!L.play)return;const{ys,yv,rw,k0}=L,cx=W/2,e=(o,k)=>[cx+o*k,yv+(ys-yv)*k],quad=(p,q,c)=>{b.fillStyle=c;b.beginPath();b.moveTo(...e(p,k0));b.lineTo(...e(q,k0));b.lineTo(...e(q,1));b.lineTo(...e(p,1));b.fill()},z=Math.max(5,rw*.011);
+ BOW.forEach((c,i)=>{const o=rw/2+z*(6-i);quad(-o,o,c)});quad(-rw/2,rw/2,'#2350b4');
+ for(const m of kb.whites())if((wi(m)&1))quad(kb.cx(m)-cx-kb.kw/2,kb.cx(m)-cx+kb.kw/2,'#2a5cc6');for(const m of kb.blacks())quad(kb.cx(m)-cx-kb.kw*.2,kb.cx(m)-cx+kb.kw*.2,'rgba(16,28,90,.42)');
+ cloud(b,cx,yv+(ys-yv)*k0+H*.004,Math.min(Math.max(rw*k0*.24,H*.035),H*.075))}
+function keys(now){const{x,y,w,h,kw}=kb,on=m=>held.has(m);g.fillStyle='#1d2358';g.beginPath();g.roundRect(x-8,y-5,w+16,h+H*.04,10);g.fill();
+ const lab=(m,cx,yy,z,c)=>{if(IMG[m])g.drawImage(IMG[m],cx-z/2,yy,z,z);if(SYM[m]&&z>16){g.fillStyle=c;g.textAlign='center';g.font=`700 ${Math.max(11,Math.min(20,z*.34))}px 'Baloo 2',sans-serif`;g.fillText(SYM[m][1],cx,yy+z+Math.max(11,Math.min(20,z*.34)))}};
+ for(const m of kb.whites()){const cx=kb.cx(m),q=glow[m]||0,p=on(m);g.fillStyle=p?(held.get(m)==='bad'?'#ffc9c2':'#bff0a8'):'#fffdf7';g.beginPath();g.roundRect(cx-kw/2+1,y,kw-2,h-(p?0:3),[0,0,8,8]);g.fill();if(q){g.fillStyle=`rgba(255,196,20,${q})`;g.fill()}const z=Math.min(kw*.8,h*.42-26);lab(m,cx,y+h-10-Math.max(11,Math.min(20,z*.34))-z,z,'#1d2358')}
+ for(const m of kb.blacks()){const cx=kb.cx(m),q=glow[m]||0,p=on(m),bw=kw*.6;g.fillStyle=p?(held.get(m)==='bad'?'#a33a35':'#3f8f38'):'#1b1830';g.beginPath();g.roundRect(cx-bw/2,y,bw,h*.58,[0,0,6,6]);g.fill();if(q){g.fillStyle=`rgba(255,196,20,${q*.85})`;g.fill()}lab(m,cx,y+h*.2,Math.min(bw*.92,h*.26),'#fff')}}
+function burst(x,y,c,n,v=1){if(calm)n=Math.min(n,4);for(let i=0;i<n&&parts.length<260;i++){const a=Math.random()*TAU,u=(110+Math.random()*320)*v;parts.push({x,y,vx:Math.cos(a)*u,vy:Math.sin(a)*u-260*v,l:1,c:c||BOW[Math.random()*6|0],s:5+Math.random()*8,a})}}
+const pop=(t,x,y,c,z=1)=>{pops.push({t,x,y,c,z,l:1});if(pops.length>6)pops.shift()};let hop=[];
+
+/* ---------- Spillet ---------- */
+let G=null,cur=SMAA[0],freeOn=false,laying=false,lat=0;const LEAD=3.3,WIN=.24,LIM=[.25,.5,.7,.85,.95];
+const CHO=l=>(l.ch||'').split(' ').map(x=>x.split(',').map(chord));
+function begin(l,demo){audio();cur=l;const spb=60/(l.bpm*S.rate),mode=demo?'demo':S.mode,auto=demo||mode==='follow',find=!!l.set,wait=find&&!auto||S.wait&&!auto;let notes,tot;
+ if(find){notes=[];let last;for(let i=0;i<(demo?6:l.k);i++){let m;do m=pick(l.set);while(m===last);last=m;notes.push({m,b:i*2,d:1,h:m<60?'L':'R'})}tot=notes.length*2}else{notes=l.notes.map(n=>({...n}));tot=l.tot}
+ const other=hand==='B'||!l.L?null:hand==='R'?'L':'R';notes.forEach(n=>{n.t=n.b*spb;n.auto=auto||n.h===other});
+ const ev=[],add=(b,f)=>ev.push({t:b*spb,f}),two=!!l.L;
+ if(l.ch||two){const cs=l.ch?CHO(l):null,bars=Math.round(tot/l.m);for(let i=0;i<bars;i++)for(let q=0;q<l.m;q++){const b=i*l.m+q;if(!find&&(l.u?true:q%2===0||l.m===3))add(b,t=>trom.h(t,q?.5:.8));if(!cs)continue;const c0=cs[i%cs.length],c=c0[Math.min(c0.length-1,Math.floor(q/l.m*c0.length))];
+  if(q===0||l.m===4&&q===2)add(b,t=>osc(t,hz(36+c.r),spb*1.4,'triangle',.5,.01,mus));if(q%2===1||l.m===3&&q)add(b,t=>c.pcs.forEach(p=>osc(t,hz(48+p+(p<4?12:0)),.22,'triangle',.09,.01,mus)))}}
+ notes.filter(n=>n.auto).forEach(n=>ev.push({t:n.t,f:t=>piano(t,n.m,n.d*spb*.95,mode==='follow'?.4:.65)}));
+ const ci=find?0:l.m===2?4:l.m;for(let i=0;i<ci;i++)ev.push({t:(i-ci)*spb,f:t=>click(t,!i)});ev.sort((a,b)=>a.t-b.t);
+ const lo=ctx.outputLatency,start=find?1.6:ci*spb+.35;lat=(lo>0&&lo<.35?lo:0)+S.lag/1000;
+ G={l,spb,mode,auto,wait,find,ci,notes,ev,ei:0,ni:0,pos:-start,t0:ctx.currentTime+start,sum:0,hits:0,perf:0,extra:0,combo:0,best:0,end:tot*spb,tot:notes.filter(n=>!n.auto).length,used:l.used,on:true,err:0,since:0};
+ parts=[];pops=[];hop=[];glow={};held.clear();layout();show('hud');$('live').innerHTML=[1,2,3,4,5].map(()=>`<span>${star(0)}${star(1).replace('<svg','<svg style="clip-path:inset(100% 0 0 0)"')}</span>`).join('');$('live').hidden=auto;hud();Wake.on()}
+const capStars=()=>G.wait&&!G.find?3:S.rate<1&&!G.find?4:5;
+function hud(){const a=G.sum/G.tot,mx=capStars();[...$('live').children].forEach((s,i)=>{const lo=i?LIM[i-1]:0,k=i>=mx?0:cap((a-lo)/(LIM[i]-lo),0,1);s.lastChild.style.clipPath=`inset(${100-k*100}% 0 0 0)`});$('combo').hidden=G.combo<3;$('combo').textContent=G.combo+' i træk'}
+function got(n,d){n.hit=1;const x=kb.cx(n.m);hop.push({m:n.m,h:n.h,x,l:1,dir:Math.random()<.5?-1:1});burst(x,L.ys,null,n.auto?5:12);if(n.auto){held.set(n.m,'auto');setTimeout(()=>held.get(n.m)==='auto'&&held.delete(n.m),Math.max(120,n.d*G.spb*700));return}
+ G.hits++;if(!G.wait||!G.err)G.sum++;const a=Math.abs(d);if(a<=.06)G.perf++;if(G.wait){if(!G.notes.some(o=>o.t===n.t&&!o.hit&&!o.auto)){if(!G.err)G.combo++;G.err=0;G.since=0}}else G.combo++;G.best=Math.max(G.best,G.combo);
+ const w=G.wait?pick(['JA!','FLOT','SÅDAN']):a<=.06?['PERFEKT','WOW','JA!','SÅDAN'][G.hits%4]:a<=.13?'FINT':d>0?'LIDT SENT':'LIDT FØR';if(!G.wait||G.hits%3===0)pop(w,x,L.ys-H*.13,a<=.06?'#ffd93b':'#fff');if([10,25,50,75,100].includes(G.combo)){pop(G.combo+' I TRÆK!',W/2,H*.32,'#fff',1.8);for(let i=0;i<6;i++)burst(W*(.2+i*.12),H*.3,null,12,1.1)}hud()}
+function down(m,v,src){if(src==='touch'||S.snd||src==='tast'){audio();const p=piano(ctx.currentTime,m,0,v/127);sound.get(m)?.off();sound.set(m,p)}held.set(m,'ok');
+ if(laying)return layKey(m);if(freeOn){big={m,l:1};if(kb.has(m))burst(kb.cx(m),L.ys,null,14);return}if(!G||!G.on||G.auto||(src==='midi')!==(G.mode==='midi'))return;
+ const off=S.off[src]||0,t=G.wait?G.pos:ctx.currentTime-G.t0-lat-off,win=G.wait?.4:WIN;let b=null,bd=win;for(let i=G.ni;i<G.notes.length;i++){const n=G.notes[i];if(n.t-t>win)break;if(n.hit||n.miss||n.auto||n.m!==m)continue;const d=Math.abs(n.t-t);if(d<bd){bd=d;b=n}}
+ if(b){if(!G.wait&&src==='midi')S.off.midi=cap(off+(t-b.t)*.1,-.04,.25);got(b,G.wait?0:t-b.t)}else if(t>-.3){held.set(m,'bad');G.extra++;if(G.wait){if(G.stuck){G.err=1;G.combo=0}}else G.sum=Math.max(0,G.sum-.25);if(kb.has(m))pop('HOV',kb.cx(m),L.ys-H*.06,'#ffe0dc',.7);hud()}}
+const sound=new Map();function up(m){sound.get(m)?.off();sound.delete(m);held.delete(m)}
+function step(dt){let v;
+ if(G.wait){while(G.ni<G.notes.length&&G.notes[G.ni].hit)G.ni++;const nx=G.notes.find((n,i)=>i>=G.ni&&!n.hit&&!n.auto);G.pos+=dt;G.stuck=nx&&G.pos>=nx.t;if(G.stuck){G.pos=nx.t;const o=G.since;G.since+=dt;if(G.l.ear&&(o===0||Math.floor(o/2.6)!==Math.floor(G.since/2.6)))piano(ctx.currentTime,nx.m,1.4,.7)}
+  for(let i=G.ni;i<G.notes.length&&G.notes[i].t<=G.pos;i++)if(G.notes[i].auto&&!G.notes[i].hit)got(G.notes[i],0);while(G.ei<G.ev.length&&G.ev[G.ei].t<=G.pos)G.ev[G.ei++].f(ctx.currentTime+.005);v=G.pos}
+ else{const t=ctx.currentTime-G.t0;while(G.ei<G.ev.length&&G.ev[G.ei].t<t+.2){const e=G.ev[G.ei++];e.f(Math.max(ctx.currentTime,G.t0+e.t))}v=t-lat;const off=G.auto?0:S.off[G.mode]||0;
+  for(let i=G.ni;i<G.notes.length;i++){const n=G.notes[i];if(n.t>v)break;if(n.auto){if(!n.hit)got(n,0)}else if(!n.hit&&!n.miss&&v-off-n.t>WIN){n.miss=1;if(G.combo){G.combo=0;hud()}}}while(G.ni<G.notes.length&&(G.notes[G.ni].hit||v-G.notes[G.ni].t>1))G.ni++}
+ if(v>G.end+.5||G.find&&G.ni>=G.notes.length&&!hop.length)finish();return v}
+function road(v,now){const{ys,yv,rw}=L,cx=W/2,Y=k=>yv+(ys-yv)*k,X=(m,k)=>cx+(kb.cx(m)-cx)*k,spb=G.spb;
+ if(!G.find)for(let b=Math.ceil(v/spb);b*spb<v+LEAD;b++){if(b<-G.ci)continue;const k=sc((b*spb-v)/LEAD);g.fillStyle=((b%G.l.m)+G.l.m)%G.l.m?'rgba(255,255,255,.12)':'rgba(255,255,255,.36)';g.fillRect(cx-rw/2*k,Y(k)-2*k,rw*k,4*k)}
+ let hi=G.ni;while(hi<G.notes.length&&G.notes[hi].t<v+LEAD)hi++;glow={};const first=G.notes.find((n,i)=>i>=G.ni&&!n.hit&&!n.miss&&!n.auto);
+ for(let i=G.ni;i<hi;i++){const n=G.notes[i];if(n.hit||n.miss||n.auto&&!G.auto)continue;const near=n.t-v;if(G.l.ear){if(first)for(const m of G.l.set)glow[m]=.28+.12*Math.sin(now/300);if(G.err&&G.since>4)glow[n.m]=.8;break}if(G.find?(n===first&&G.stuck&&(G.err||G.since>6)):S.hint&&near<.8&&first&&n.t-first.t<.02)glow[n.m]=(G.stuck?.55+.3*Math.sin(now/170):Math.max(0,1-near/.8)*.7)}
+ for(let i=G.ni;i<hi;i++){const n=G.notes[i];if(n.miss||n.d*spb<.7)continue;const a=Math.max(0,(n.t-v)/LEAD),b=Math.min(1,(n.t+n.d*spb*.85-v)/LEAD);if(b<=a||n.hit&&!G.auto)continue;const k=sc(a),j=sc(b),w=Math.min(kb.kw*.26,H*.05);g.globalAlpha=n.auto&&!G.auto?.25:.6;g.fillStyle=HC[n.h];g.beginPath();g.moveTo(X(n.m,k)-w*k,Y(k));g.lineTo(X(n.m,k)+w*k,Y(k));g.lineTo(X(n.m,j)+w*j,Y(j));g.lineTo(X(n.m,j)-w*j,Y(j));g.fill()}g.globalAlpha=1;
+ g.fillStyle='#fff';g.fillRect(cx-rw/2,ys-7,rw,4);
+ for(let i=hi-1;i>=G.ni;i--){const n=G.notes[i];if(n.hit)continue;const q=(n.t-v)/LEAD,k=sc(q),grow=Math.min(1,(1-q)/.06),R=Math.min(kb.kw*(isB(n.m)?.46:.5),H*.092)*k*grow*(G.stuck&&n.t-v<.01?1+.05*Math.sin(now/120):1),im=G.l.ear?letter(n.m===61?61:60,n.h,'?'):G.l.txt?letter(n.m,n.h,SYM[n.m][1]):TOK[n.m+n.h];if(!im||R<=0)continue;
+  g.globalAlpha=n.miss?Math.max(0,1-(v-n.t-.15)*2):n.auto&&!G.auto?.4:Math.min(1,(1-q)/.1);const y=Y(k)-R*(n.miss?.6:.92);g.drawImage(im,X(n.m,k)-R,y-R,R*2,R*2)}g.globalAlpha=1;
+ if(v<0&&!G.find){const c=Math.floor(v/spb)+G.ci+1,f=1-((v/spb)%1+1)%1;if(c>0&&c<=G.ci){g.lineWidth=14;g.lineJoin='round';g.textAlign='center';g.font=`${H*(.19+f*.08)}px 'Titan One',sans-serif`;g.strokeStyle='#1d2358';g.fillStyle='#fff';g.strokeText(c,cx,H*.42);g.fillText(c,cx,H*.42)}}}
+let lastF=0,fc=0;
+function frame(ts){requestAnimationFrame(frame);const dt=Math.min(.05,(ts-lastF)/1000);lastF=ts;if(!parts.length&&(++fc%3)&&['intro','adult','end','lay'].some(i=>!$(i).hidden))return;
+ g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0);g.setTransform(D,0,0,D,0,0);
+ if(G){const v=G.on?(G.v=step(dt)):G.v;if(G&&v!==undefined)road(v,ts)}
+ else if(!freeOn&&!calm){const a=arc(),r=a.r*.81;for(let i=0;i<5;i++){const q=((ts/9000+i/5)%1),m=[60,64,54,69,77][i],im=TOK[m+'R'];if(!im)continue;const an=Math.PI+q*Math.PI,z=a.r*.3;g.save();g.translate(a.x+Math.cos(an)*r,a.y+Math.sin(an)*r);g.rotate(q*Math.PI*2);g.globalAlpha=Math.min(1,Math.sin(q*Math.PI)*5);g.drawImage(im,-z/2,-z/2,z,z);g.restore()}}
+ if(freeOn){const z=Math.min(W*.4,H*.42);if(big){if(!held.has(big.m))big.l-=dt*.8;const s=SYM[big.m];g.globalAlpha=cap(big.l*2,0,1);if(s&&IMG[big.m]){g.fillStyle=isB(big.m)?'#1b1830':'#fffdf7';g.beginPath();g.arc(W/2,H*.33,z*.56,0,TAU);g.fill();g.drawImage(IMG[big.m],W/2-z*.4,H*.33-z*.42,z*.8,z*.8);g.font=`${z*.16}px 'Titan One',sans-serif`;g.textAlign='left';g.fillStyle='#1d2358';const tx=W>620?W/2+z*.66:16;if(W>620){g.fillText(s[0],tx,H*.32);g.font=`${z*.24}px 'Titan One',sans-serif`;g.fillText(s[1],tx,H*.32+z*.26)}}g.globalAlpha=1;if(big.l<=0)big=null}else{g.textAlign='center';g.fillStyle='#1d2358';g.font=`${Math.min(34,W*.06)}px 'Titan One',sans-serif`;g.fillText('Tryk på en tangent',W/2,H*.4)}}
+ if(kb){keys(ts);if(G&&G.on)for(const h of hop)h.l-=dt*1.9;else hop=[];for(const h of hop){const im=TOK[h.m+h.h],q=1-h.l,R=Math.min(kb.kw*.5,H*.092);if(!im)continue;g.globalAlpha=cap(h.l*2,0,1);g.save();g.translate(h.x+h.dir*q*R*1.2,L.ys-R*.9-Math.sin(q*2.6)*H*.13);g.rotate(h.dir*q*1.6);g.drawImage(im,-R,-R,R*2,R*2);g.restore()}g.globalAlpha=1;hop=hop.filter(h=>h.l>0)}
+ for(const p of parts){p.l-=dt*1.5;p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=dt*7;g.globalAlpha=cap(p.l*2,0,1);g.fillStyle=p.c;const s=p.s*Math.abs(Math.cos(p.a));g.fillRect(p.x-p.s/2,p.y-s/2,p.s,s+2)}parts=parts.filter(p=>p.l>0);
+ g.textAlign='center';g.lineJoin='round';for(const p of pops){p.l-=dt*1.5;const z=Math.min(34,W*.05)*p.z*(1+Math.max(0,p.l-.8));g.globalAlpha=cap(p.l*3,0,1);g.font=`${z}px 'Titan One',sans-serif`;g.lineWidth=z*.26;g.strokeStyle='#1d2358';g.fillStyle=p.c;const y=p.y-(1-p.l)*40;g.strokeText(p.t,p.x,y);g.fillText(p.t,p.x,y)}pops=pops.filter(p=>p.l>0);g.globalAlpha=1}
+
+/* ---------- Skærme ---------- */
+const IDS=['home','intro','hud','paused','end','free','adult','lay'];function show(id){for(const k of IDS)$(k).hidden=k!==id&&!(k==='hud'&&(id==='paused'||id==='end'))}
+function home(){G=null;freeOn=laying=false;held.clear();ctx&&ctx.state!=='running'&&ctx.resume();Wake.off();layout();tiles();show('home')}
+function tiles(){const nx=LIST.find(l=>!S.stars[l.id])||LIST.find(l=>S.stars[l.id]<5)||LIST[0],t=l=>`<button class="tile${l===nx?' next':''}" data-l="${l.id}"><span>${l.n}</span><span class="m">${(l.txt?[60,64]:l.ear?[60,64,67]:l.used.length>5?l.used.filter((_,i)=>i%Math.ceil(l.used.length/5)===0):l.used).slice(0,5).map(m=>symSvg(m)).join('')}</span><span class="st" role="img" aria-label="${S.stars[l.id]||0} af 5 stjerner">${starsOf(S.stars[l.id]||0,5)}</span></button>`;
+ SEC.forEach((a,i)=>$('t'+i).innerHTML=(i?'':`<button class="tile" data-l="free"><span>Fri leg</span><span class="m">${[77,54,69].map(m=>symSvg(m)).join('')}</span><span style="font:500 15px/1.1 'Baloo 2',sans-serif">Tryk løs</span></button>`)+a.map(t).join(''));$('play').onclick=()=>{audio();intro(nx)}}
+$('panel').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;audio();b.dataset.l==='free'?free():intro(LIST.find(l=>l.id===b.dataset.l))});
+async function free(){const e=await ready();if(e)status(e);const go=()=>{G=null;freeOn=true;big=null;layout();show('free')};S.mode==='midi'&&!e&&S.shift===undefined?layOpen(go):go()}
+const RATES=[[.65,'Snegl'],[1,'Normal'],[1.25,'Raket']],HAND=[['B','Begge hænder'],['R','Kun højre'],['L','Kun venstre']];
+function intro(l){cur=l;G=null;hand='B';layout();$('iname').textContent=l.n;$('tip').textContent=l.tip;$('syms').innerHTML=l.used.map(m=>`<div class="${isB(m)?'k':''}">${symSvg(m)}${SYM[m][1]}</div>`).join('');$('inmsg').hidden=true;opts();show('intro')}
+function opts(){const f=!!cur.set;$('rates').hidden=f;$('rates').innerHTML=RATES.map(([v,n])=>`<button role="radio" data-r="${v}" aria-checked="${S.rate===v}">${n}</button>`).join('');$('hands').hidden=!cur.L;$('hands').innerHTML=HAND.map(([v,n])=>`<button role="radio" data-h="${v}" aria-checked="${hand===v}">${n}</button>`).join('');$('wait').hidden=f||S.mode==='follow';$('wait').setAttribute('aria-pressed',S.wait);$('hint').hidden=f;$('hint').setAttribute('aria-pressed',S.hint);$('show').hidden=!!cur.ear}
+$('rates').onclick=e=>{const b=e.target.closest('[data-r]');if(b){S.rate=+b.dataset.r;save();opts()}};$('hands').onclick=e=>{const b=e.target.closest('[data-h]');if(b){hand=b.dataset.h;opts()}};$('wait').onclick=()=>{S.wait=!S.wait;save();opts()};$('hint').onclick=()=>{S.hint=!S.hint;save();opts()};
+$('iback').onclick=home;$('show').onclick=()=>begin(cur,true);$('start').onclick=async()=>{audio();const e=await ready();if(e){$('inmsg').textContent=e;$('inmsg').hidden=false}else if(S.mode==='midi'&&S.shift===undefined)layOpen(()=>begin(cur));else begin(cur)};
+const ready=async()=>S.mode==='midi'&&!Midi.n?(audio(),Midi.start()):'';
+const pause=()=>{if(!G||!G.on)return;G.on=false;ctx.suspend();show('paused')};$('pause').onclick=pause;$('pgo').onclick=async()=>{await ctx.resume();G.on=true;show('hud')};$('pre').onclick=async()=>{const d=G.mode==='demo';await ctx.resume();begin(cur,d)};$('phome').onclick=home;document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+function finish(){G.on=false;held.clear();const{mode,wait,find,sum,tot,hits,extra}=G,mx=capStars();save();if(mode==='demo'){const h=hand;intro(cur);hand=h;opts();return}
+ const nx=LIST[LIST.indexOf(cur)+1];$('enext').hidden=!nx;const set=n=>{$('estars').innerHTML=starsOf(n,5);S.stars[cur.id]=Math.max(S.stars[cur.id]||0,n);save()};
+ if(mode==='follow'){$('eh').textContent='Hvordan gik det?';$('estars').innerHTML=[1,2,3,4,5].map(i=>`<button data-n="${i}" aria-label="${i} stjerner">${star(0)}</button>`).join('');$('etxt').textContent='Giv dig selv stjerner.';$('estars').onclick=e=>{const b=e.target.closest('[data-n]');if(b){$('estars').onclick=null;set(+b.dataset.n);$('eh').textContent='Godt spillet!';$('etxt').textContent='';party(+b.dataset.n)}}}
+ else{$('estars').onclick=null;const a=sum/tot,n=cap(LIM.filter(x=>a>=x).length,1,mx);set(n);$('eh').textContent=['Godt kæmpet!','Godt spillet!','Rigtig flot!','Vildt flot!','Regnbuemester!'][n-1];
+  $('etxt').textContent=(wait?`Du fandt ${Math.round(sum)} af ${tot} i første forsøg.`:`Du ramte ${hits} af ${tot} toner.${extra>3?` ${extra} tryk var ved siden af.`:''}`)+(a>=LIM[mx]?mx===3?' Slå "Vent på mig" fra for at få flere stjerner.':' Den femte stjerne får du i normal fart!':'');party(n)}show('end')}
+function party(n){for(let i=0;i<n*3;i++)burst(W*(.2+Math.random()*.6),H*.3,null,16,1.1);if(ctx)[72,76,79,84,88].slice(0,n).forEach((m,i)=>piano(ctx.currentTime+.1+i*.13,m,.5,.6))}
+$('again').onclick=()=>begin(cur);$('ehome').onclick=home;$('enext').onclick=()=>intro(LIST[LIST.indexOf(cur)+1]);$('fhome').onclick=home;$('full').onclick=()=>fuld(()=>status('Fuld skærm er ikke mulig her.'));
+
+/* ---------- Strimlen: citronen skal ligge på et c ---------- */
+let layNext;function layOpen(next){layNext=next;laying=true;$('lsym').innerHTML=symSvg(60);$('ltxt').textContent='Læg papirstrimlen bag tangenterne, så de sorte felter passer med de sorte tangenter. Tryk så på citronen.';$('lok').hidden=true;$('lskip').hidden=false;show('lay')}
+function layKey(m){const raw=m-(S.shift||0);if(raw%12){$('ltxt').textContent='Det var ikke et c. Citronen skal ligge på den hvide tangent lige til venstre for to sorte. Prøv igen.';return}S.shift=60-raw;save();$('lsym').innerHTML=symSvg(60);$('ltxt').textContent='Perfekt! Nu passer strimlen og spillet sammen.';$('lok').hidden=false;$('lskip').hidden=true;burst(W/2,H*.4,null,40)}
+const layDone=()=>{laying=false;S.shift??=0;save();const n=layNext;layNext=null;n&&n()};$('lok').onclick=layDone;$('lskip').onclick=layDone;
+
+/* ---------- Input ---------- */
+touchKeys(cv,(x,y)=>{if(!kb)return null;if(G&&y<L.ys&&y>L.ys-H*.14&&x>kb.x&&x<kb.x+kb.w)return kb.at(x,L.ys+kb.h*.9);return kb.at(x,y)},m=>down(m,90,'touch'),up);
+Midi.on=(n,v)=>down(n+(S.shift||0),v,'midi');Midi.off=n=>up(n+(S.shift||0));
+addEventListener('keydown',e=>{if(e.repeat||!ctx||(!G&&!freeOn))return;if(e.key==='Escape')return pause();const m=TAST[e.key.toLowerCase()];if(m&&!e.ctrlKey){e.preventDefault();down(m,90,'tast')}});addEventListener('keyup',e=>{const m=TAST[e.key.toLowerCase()];if(m)up(m)});
+const MODES=[...(cable?[['midi','Klaveret','med kabel']]:[]),['touch','Skærmen','tryk med fingrene'],['follow','Klaveret','følg bare med']],HELP={midi:'Sæt USB-kablet fra klaveret i tabletten. Spillet ser, hvilke tangenter du trykker på.',touch:'Tryk på tangenterne på skærmen.',follow:'Spil med på klaveret, og giv dig selv stjerner bagefter.'};
+const status=t=>$('status').textContent=t;function modes(){$('modes').innerHTML=MODES.map(([k,a,b])=>`<button role="radio" data-m="${k}" aria-checked="${S.mode===k}">${a}<small>${b}</small></button>`).join('');status(HELP[S.mode])}
+$('modes').onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;S.mode=b.dataset.m;save();modes();audio();const x=await ready();if(x)status(x);else if(S.mode==='midi')status('Klaveret er forbundet. Prøv Fri leg for at teste.')};
+function sets(){$('lag').value=S.lag;$('lagv').textContent=S.lag+' ms';$('snd').setAttribute('aria-pressed',S.snd)}$('lag').oninput=e=>{S.lag=+e.target.value;save();sets()};$('snd').onclick=()=>{S.snd=!S.snd;save();sets()};
+$('grown').onclick=()=>{sets();show('adult');$('home').hidden=false};$('aclose').onclick=home;$('ktest').onclick=async()=>{audio();$('kmsg').textContent=await Midi.start()||'Klaveret er forbundet.'};
+$('relay').onclick=async()=>{audio();const e=Midi.n?'':await Midi.start();if(e)$('kmsg').textContent=e;else layOpen(()=>{sets();show('adult')})};
+$('reset').onclick=e=>{const b=e.target;if(b.dataset.ok){S.stars={};save();b.textContent='Stjernerne er slettet';delete b.dataset.ok}else{b.dataset.ok=1;b.textContent='Tryk igen for at slette'}};
+let vo=null;const syn=window.speechSynthesis,pv=()=>{vo=syn.getVoices().find(v=>/^da/i.test(v.lang))||null;$('read').hidden=!vo};if(syn){pv();syn.addEventListener?.('voiceschanged',pv)}$('read').onclick=()=>{syn.cancel();const u=new SpeechSynthesisUtterance(cur.n+'. '+cur.tip);u.voice=vo;u.lang='da-DK';u.rate=.95;syn.speak(u)};
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(layout,120)});
+modes();home();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
